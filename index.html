@@ -740,14 +740,14 @@ const DEFAULT_LAYOUT = 'L-sofa + round table';
 layout(DEFAULT_LAYOUT, (g) => {
   { const hold = new THREE.Group(); hold.position.set(cm(88.5), 0, -cm(143)); g.add(hold); const inner = new THREE.Group(); inner.position.set(-cm(88.5), 0, cm(143)); hold.add(inner); cornerSofa(inner); (slots.corner_sofa ||= []).push({ group: hold, size: [1.73, 0.86, 2.8] }); }
   slot('coffee_table', 172, 185, 0, SZ.coffee, coffeeTable);
-  slot('plant', 372, 345, 0, SZ.plant, plant); slot('monstera', 366, 46, 0, [0.95, 1.15, 0.95], plant);
+  slot('plant', 366, 376, 0, SZ.plant, plant); slot('monstera', 366, 46, 0, [0.95, 1.15, 0.95], plant);
   ovalTable(g, 112, 450);
   slot('bar_stool', 244, 490, 180, SZ.stool, stool); slot('bar_stool', 284, 490, 180, SZ.stool, stool);
   rug(g, 85, 290, 85, 290); pendants(g, 112, 450); figure('woman_sofa', 74, 185, 90, [1.0, 1.28, 1.4]); figure('man_counter', 244, 496, 180, [1.0, 1.42, 1.4], 0.10);
 });
 layout('As planned', (g) => {
   slot('sofa', 50, 165, 90, SZ.sofa, (q) => sofa(q)); slot('coffee_table', 165, 165, 0, SZ.coffee, coffeeTable); slot('armchair', 235, 322, 20, SZ.arm, armchair);
-  slot('plant', 372, 345, 0, SZ.plant, plant); slot('plant', 30, 30, 0, SZ.plant, plant);
+  slot('plant', 366, 376, 0, SZ.plant, plant); slot('plant', 30, 30, 0, SZ.plant, plant);
   slot('dining_table', 120, 425, 90, [1.6, 0.76, 0.9], (q) => diningTable(q));
   [377, 425, 473].forEach((y) => { slot('dining_chair', 54, y, 90, SZ.chair, chair); slot('dining_chair', 186, y, -90, SZ.chair, chair); });
   stools(); rug(g, 75, 300, 55, 275); pendants(g, 120, 425); womanOnSofa(); manOnStool();
@@ -924,6 +924,7 @@ const upGlow = new THREE.MeshBasicMaterial({ color: '#ffc98f' }), nightG = new T
 // Designer floor lamps stand where the old floor uplight pucks were (only at spots clear of furniture, doors and walkways); the rest of the uplights stay as fixture-less indirect light.
 const LAMP_SIZE = { lamp_torchiere: [0.36, 1.72, 0.36], lamp_column: [0.25, 1.15, 0.25], lamp_globe: [0.32, 0.664, 0.32], lamp_dome: [0.34, 0.36, 0.34] };
 const UP_LAMP = { 1: ['lamp_torchiere', 24, 610, 1.70], 4: ['lamp_globe', 128, 766, 0.5], 8: ['lamp_column', 862, 262, 0.6], 11: ['lamp_torchiere', 561, 806, 1.70] };
+mslot('lamp_column', furn, 381, 314, 0, 0, LAMP_SIZE.lamp_column, null);   // opal column at the wall end of the library; its light is lows[11]
 const lampGlows = [];   // 'glow' materials of the lamp models: opal by day, lit in the evening
 const ups = [[10, 330, 25, 0], [10, 610, 25, 0], [385, 300, -10, 30], [366, 20, -30, 20], [135, 768, 0, -25], [515, 500, -25, 0], [416, 720, 25, 0], [558, 10, 30, 30], [874, 272, -30, -30], [418, 1126, 30, -20], [730, 1126, -30, -20], [549, 818, 30, -30], [857, 551, -30, 30], [786, 299, -30, 30], [140, 1087, 30, -30], [289, 1000, 30, 0], [8, -166, 30, 30], [372, -8, -30, -10], [882, 874, -30, 30]]
   .map(([x, y, dx, dy], i) => { const sp = new THREE.SpotLight('#ffb36b', 0, 7.5, 1.2, 1, 1.5), L = UP_LAMP[i];   // L = [model, x, y, height the light leaves from]; no entry = indirect light with no fixture
@@ -933,10 +934,10 @@ const ups = [[10, 330, 25, 0], [10, 610, 25, 0], [385, 300, -10, 30], [366, 20, 
     return sp; });
 // LED strips: kitchen bar foot, library plinth, sofa base, under the beds, balcony edge
 [[222, 398, 503, 504.5, 3, 5], [389, 421, 9, 287, 10.5, 12], [98, 99.5, 24, 280, 11, 12.5], [524, 684, 928, 929.5, 8, 9.5], [656, 804, 75, 76.5, 8, 9.5], [686, 814, 620, 621.5, 8, 9.5], [4, 376, -174, -172.5, 2, 3.5]].forEach(([x0, x1, y0, y1, h0, h1]) => { const m = bx(x0, x1, y0, y1, h0, h1, upGlow, nightG, false); m.receiveShadow = false; });
-const lows = [[310, 496, 10], [404, 150, 30], [604, 1010, 12], [730, 160, 12], [750, 705, 12], [496, 1108, 80], [712, 1108, 80], [630, 255, 80], [662, 800, 80], [30, 215, 150], [190, -172, 12]].map(([x, y, h]) => { const l = new THREE.PointLight('#ffb36b', 0, 4.5, 2); l.position.set(cm(x), cm(h), -cm(y)); scene.add(l); return l; });
-let evening = false; const UP_ON = [0, 1, 2, 4, 5, 7, 9, 11, 13], LOW_ON = [0, 1, 5, 9], DAY_ON = [3, 7, 10, 12, 13];   // every live light costs on every pixel, so only these are real; the rest are glow only
+const lows = [[310, 496, 10], [404, 150, 30], [604, 1010, 12], [730, 160, 12], [750, 705, 12], [496, 1108, 80], [712, 1108, 80], [630, 255, 80], [662, 800, 80], [30, 215, 150], [190, -172, 12], [381, 314, 60]].map(([x, y, h]) => { const l = new THREE.PointLight('#ffb36b', 0, 4.5, 2); l.position.set(cm(x), cm(h), -cm(y)); scene.add(l); return l; });
+let evening = false; const UP_ON = [0, 1, 4, 5, 7, 9, 11, 13], LOW_ON = [0, 1, 5, 9, 11], DAY_ON = [3, 7, 10, 12, 13];   // every live light costs on every pixel, so only these are real; the rest are glow only
 function applyLight() {
-  nightG.visible = evening; ups.forEach((l, i) => { l.visible = evening && UP_ON.includes(i); l.intensity = 30; }); lows.forEach((l, i) => { l.visible = evening && LOW_ON.includes(i); l.intensity = i > 4 && i < 10 ? 1.7 : 1.3; });
+  nightG.visible = evening; ups.forEach((l, i) => { l.visible = evening && UP_ON.includes(i); l.intensity = 30; }); lows.forEach((l, i) => { l.visible = evening && LOW_ON.includes(i); l.intensity = i === 11 ? 2.4 : i > 4 && i < 10 ? 1.7 : 1.3; });
   hemi.color.set(evening ? '#2b2420' : '#e6eef7'); hemi.groundColor.set(evening ? '#ffb070' : '#b7ab99');
   sun.visible = !evening; hemi.intensity = evening ? 0.30 : 0.52;
   scene.environmentIntensity = evening ? 0.10 : 0.30;
