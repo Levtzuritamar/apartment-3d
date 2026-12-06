@@ -136,5 +136,9 @@
  "canister": "canister_v1.glb",
  "glass_jar": "glass_jar_v1.glb",
  "candle_pot": "candle_pot_v1.glb",
- "mirror_frame": "mirror_frame_v2.glb"
+ "mirror_frame": "mirror_frame_v2.glb",
+ "lamp_torchiere": "lamp_torchiere_v1.glb",
+ "lamp_column": "lamp_column_v1.glb",
+ "lamp_globe": "lamp_globe_v1.glb",
+ "lamp_dome": "lamp_dome_v1.glb"
 }

@@ -899,13 +899,13 @@ fetch('./models/manifest.json').then((r) => r.ok ? r.json() : {}).then((man) => 
   Object.entries(man).forEach(([name, v]) => {
     const file = typeof v === 'string' ? v : v.file, yaw = v.yaw || 0;
     if (!slots[name]) return;
-    loader.load('./models/' + file, (gltf) => slots[name].forEach(({ group, size, hide }, i) => { group.clear(); if (hide) hide.visible = false; const m = fitModel(i ? gltf.scene.clone(true) : gltf.scene, v.size || size, yaw, v); if (v.mat) m.traverse((o) => { if (o.isMesh) o.material = MODEL_MATS[v.mat]; }); if (!i && (v.tint || v.rough)) m.traverse((o) => { if (o.isMesh) { if (v.tint) o.material.color.set(v.tint); if (v.rough) { o.material.roughness = Math.max(o.material.roughness, v.rough); if (v.rough > 0.5) o.material.roughnessMap = null; } o.material.needsUpdate = true; } }); group.add(m);
+    loader.load('./models/' + file, (gltf) => { gltf.scene.traverse((o) => { if (o.isMesh && o.material.name === 'glow' && !lampGlows.includes(o.material)) { o.material.emissiveIntensity = evening ? 2 : 0.04; lampGlows.push(o.material); } }); slots[name].forEach(({ group, size, hide }, i) => { group.clear(); if (hide) hide.visible = false; const m = fitModel(i ? gltf.scene.clone(true) : gltf.scene, v.size || size, yaw, v); if (v.mat) m.traverse((o) => { if (o.isMesh) o.material = MODEL_MATS[v.mat]; }); if (!i && (v.tint || v.rough)) m.traverse((o) => { if (o.isMesh) { if (v.tint) o.material.color.set(v.tint); if (v.rough) { o.material.roughness = Math.max(o.material.roughness, v.rough); if (v.rough > 0.5) o.material.roughnessMap = null; } o.material.needsUpdate = true; } }); group.add(m);
       if (name === 'fridge') fridgeProc.visible = false;
       if (name === 'man_counter') {   // the generated figure came with a support block under the seat: cut away what is below the seat and behind the legs
         renderer.localClippingEnabled = true; group.updateWorldMatrix(true, false); const pos = group.getWorldPosition(new THREE.Vector3()), fw = new THREE.Vector3(0, 0, 1).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion()));
         const pl = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -(pos.y + MANCLIP.seat)), new THREE.Plane(fw.clone(), -fw.dot(pos.clone().addScaledVector(fw, MANCLIP.front)))];
         m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.clippingPlanes = pl; o.material.clipIntersection = true; o.material.clipShadows = true; } }); (window.__manClip ||= []).push({ pl, pos, fw }); }
-      redraw(); }), undefined, (e) => console.warn('model failed', name, e));
+      redraw(); }); }, undefined, (e) => console.warn('model failed', name, e));
   });
 }).catch(() => {});
 
@@ -921,9 +921,16 @@ const lamps = [[60, 720, 250], [240, 700, 250], [240, 600, 250], [200, 400, 250]
 // evening scheme: no ceiling light. Warm (≈2400 K) uplights on the floor wash the walls from below, LED strips sit under
 // the furniture, and table/floor lamps glow. [x, y, aim dx, aim dy]
 const upGlow = new THREE.MeshBasicMaterial({ color: '#ffc98f' }), nightG = new THREE.Group(); world.add(nightG); nightG.visible = false;
+// Designer floor lamps stand where the old floor uplight pucks were (only at spots clear of furniture, doors and walkways); the rest of the uplights stay as fixture-less indirect light.
+const LAMP_SIZE = { lamp_torchiere: [0.36, 1.72, 0.36], lamp_column: [0.25, 1.15, 0.25], lamp_globe: [0.32, 0.664, 0.32], lamp_dome: [0.34, 0.36, 0.34] };
+const UP_LAMP = { 1: ['lamp_torchiere', 24, 610, 1.70], 4: ['lamp_globe', 128, 766, 0.5], 8: ['lamp_column', 862, 262, 0.6], 11: ['lamp_torchiere', 561, 806, 1.70] };
+const lampGlows = [];   // 'glow' materials of the lamp models: opal by day, lit in the evening
 const ups = [[10, 330, 25, 0], [10, 610, 25, 0], [385, 300, -10, 30], [366, 20, -30, 20], [135, 768, 0, -25], [515, 500, -25, 0], [416, 720, 25, 0], [558, 10, 30, 30], [874, 272, -30, -30], [418, 1126, 30, -20], [730, 1126, -30, -20], [549, 818, 30, -30], [857, 551, -30, 30], [786, 299, -30, 30], [140, 1087, 30, -30], [289, 1000, 30, 0], [8, -166, 30, 30], [372, -8, -30, -10], [882, 874, -30, 30]]
-  .map(([x, y, dx, dy]) => { const sp = new THREE.SpotLight('#ffb36b', 0, 7.5, 1.2, 1, 1.5); sp.position.set(cm(x), 0.07, -cm(y)); sp.target.position.set(cm(x + dx), 2.6, -cm(y + dy)); scene.add(sp, sp.target);
-    cyl(x, y, 0, 6, 5, darkMetal, world, 20); cyl(x, y, 6, 6.3, 4, upGlow, nightG, 20); return sp; });
+  .map(([x, y, dx, dy], i) => { const sp = new THREE.SpotLight('#ffb36b', 0, 7.5, 1.2, 1, 1.5), L = UP_LAMP[i];   // L = [model, x, y, height the light leaves from]; no entry = indirect light with no fixture
+    if (L) { x = L[1]; y = L[2]; }
+    sp.position.set(cm(x), L ? L[3] : 0.07, -cm(y)); sp.target.position.set(cm(x + dx), 2.6, -cm(y + dy)); scene.add(sp, sp.target);
+    if (L) mslot(L[0], furn, x, y, 0, 0, LAMP_SIZE[L[0]], null);
+    return sp; });
 // LED strips: kitchen bar foot, library plinth, sofa base, under the beds, balcony edge
 [[222, 398, 503, 504.5, 3, 5], [389, 421, 9, 287, 10.5, 12], [98, 99.5, 24, 280, 11, 12.5], [524, 684, 928, 929.5, 8, 9.5], [656, 804, 75, 76.5, 8, 9.5], [686, 814, 620, 621.5, 8, 9.5], [4, 376, -174, -172.5, 2, 3.5]].forEach(([x0, x1, y0, y1, h0, h1]) => { const m = bx(x0, x1, y0, y1, h0, h1, upGlow, nightG, false); m.receiveShadow = false; });
 const lows = [[310, 496, 10], [404, 150, 30], [604, 1010, 12], [730, 160, 12], [750, 705, 12], [496, 1108, 80], [712, 1108, 80], [630, 255, 80], [662, 800, 80], [30, 215, 150], [190, -172, 12]].map(([x, y, h]) => { const l = new THREE.PointLight('#ffb36b', 0, 4.5, 2); l.position.set(cm(x), cm(h), -cm(y)); scene.add(l); return l; });
@@ -934,7 +941,7 @@ function applyLight() {
   sun.visible = !evening; hemi.intensity = evening ? 0.30 : 0.52;
   scene.environmentIntensity = evening ? 0.10 : 0.30;
   lamps.forEach((l, i) => { l.visible = evening ? i === 4 : DAY_ON.includes(i); l.intensity = evening ? 1.2 : 1.0; l.color.set(evening ? '#ffb36b' : '#ffe3c0'); });
-  glowMat.emissiveIntensity = evening ? 0.05 : 1.4;
+  glowMat.emissiveIntensity = evening ? 0.05 : 1.4; lampGlows.forEach((m) => { m.emissiveIntensity = evening ? 2 : 0.04; });
   scene.background.set(evening ? '#1b2533' : '#cfdbe6'); pano.material.color.set(evening ? '#27324a' : '#ffffff'); ground.material.color.set(evening ? '#1a1f24' : '#b9c2b0');
   renderer.toneMappingExposure = evening ? 1.05 : 0.82; redraw();
 }
