@@ -1,0 +1,140 @@
+{
+ "sofa": "sofa_leather.glb",
+ "armchair": "armchair.glb",
+ "dining_chair": "dining_chair.glb",
+ "plant": "plant.glb",
+ "woman_sofa": "woman_sofa.glb",
+ "man_counter": "man_counter.glb",
+ "bar_stool": "bar_stool.glb",
+ "fridge": {
+  "file": "fridge.glb",
+  "stretch": "full"
+ },
+ "toilet": "toilet.glb",
+ "vanity": "vanity.glb",
+ "corner_sofa": {
+  "file": "corner_sofa.glb",
+  "tint": "#bcc4d8",
+  "rough": 0.6,
+  "yaw": 90,
+  "mirror": "z",
+  "stretch": true
+ },
+ "bed_master": {
+  "file": "bed.glb",
+  "stretch": true
+ },
+ "bed_room3": {
+  "file": "bed.glb",
+  "stretch": true
+ },
+ "bed_mamad": {
+  "file": "bed.glb",
+  "stretch": true
+ },
+ "olive_tree": "olive_tree.glb",
+ "monstera": "monstera.glb",
+ "planter_box": "planter_box.glb",
+ "outdoor_chair": "outdoor_chair.glb",
+ "bistro_chair": "bistro_chair.glb",
+ "desk_chair": "desk_chair.glb",
+ "floor_lamp": "floor_lamp.glb",
+ "table_lamp": "table_lamp.glb",
+ "vases": "vases.glb",
+ "dining_table": {
+  "file": "dining_table.glb",
+  "stretch": "full",
+  "tint": "#f0e6d2",
+  "rough": 0.85
+ },
+ "dining_table_round": {
+  "file": "dining_table_v4.glb",
+  "stretch": "full"
+ },
+ "coffee_table": "coffee_table.glb",
+ "nightstand": {
+  "file": "nightstand.glb",
+  "size": [
+   0.45,
+   0.48,
+   0.4
+  ],
+  "stretch": "full"
+ },
+ "wardrobe": {
+  "file": "wardrobe.glb",
+  "stretch": "full"
+ },
+ "bathtub": {
+  "file": "bathtub.glb",
+  "stretch": "full"
+ },
+ "pendant": "pendant.glb",
+ "balcony_table": {
+  "file": "balcony_table.glb",
+  "stretch": "full"
+ },
+ "bistro_table": {
+  "file": "bistro_table_v1.glb",
+  "stretch": "full"
+ },
+ "console": {
+  "file": "console.glb",
+  "stretch": "full"
+ },
+ "desk": {
+  "file": "desk.glb",
+  "stretch": "full"
+ },
+ "washer": {
+  "file": "washer.glb",
+  "yaw": 180
+ },
+ "herb": "herb.glb",
+ "bench": {
+  "file": "bench.glb",
+  "stretch": "full"
+ },
+ "tv": {
+  "file": "tv.glb",
+  "stretch": "full"
+ },
+ "books_row": {
+  "file": "books_row.glb",
+  "stretch": "full"
+ },
+ "books_stack": {
+  "file": "books_stack.glb",
+  "stretch": "full"
+ },
+ "vase_cream": "vase_cream.glb",
+ "vase_black": "vase_black.glb",
+ "vase_clay": "vase_clay.glb",
+ "basket": {
+  "file": "basket.glb",
+  "stretch": "full"
+ },
+ "curtain": {
+  "file": "curtain.glb",
+  "stretch": "full"
+ },
+ "rug": {
+  "file": "rug.glb",
+  "stretch": "full"
+ },
+ "towel": {
+  "file": "towel.glb",
+  "stretch": "full"
+ },
+ "faucet": "faucet.glb",
+ "hob": {
+  "file": "hob.glb",
+  "stretch": "full"
+ },
+ "fruit_bowl": "fruit_bowl_textured_v2.glb",
+ "utensil_crock": "utensil_crock_v1.glb",
+ "canister": "canister_v1.glb",
+ "glass_jar": "glass_jar_v1.glb",
+ "candle_pot": "candle_pot_v1.glb",
+ "mirror_frame": "mirror_frame_v2.glb"
+}
