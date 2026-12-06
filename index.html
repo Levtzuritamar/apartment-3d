@@ -49,7 +49,7 @@
   </div>
   <div id="note"></div>
 </div>
-<div id="hint">Drag to look · scroll to zoom · W A S D to walk</div>
+<div id="hint">Drag to look · scroll or W A S D to walk</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -93,6 +93,17 @@ controls.minDistance = 0.05; controls.maxDistance = 30;
 let dirty = 3; const redraw = (shadows = true) => { dirty = 2; if (shadows && typeof sun !== 'undefined') sun.shadow.needsUpdate = true; };
 let lastMove = 0;   // while the camera moves the scene is drawn light (lower resolution, no AO); the full-quality frame follows when it stops
 controls.addEventListener('change', () => { dirty = Math.max(dirty, 1); lastMove = performance.now(); });
+// Inside a room the orbit point sits 35 cm in front of the eye (so dragging looks around), which makes the built-in zoom and two-finger pan almost motionless.
+// There, the wheel / a pinch walks forward and back instead, and a two-finger drag steps sideways.
+let interior = false;
+const setInterior = (on) => { interior = on; controls.enableZoom = !on; controls.touches.TWO = on ? -1 : THREE.TOUCH.DOLLY_PAN; };
+const walkBy = (f, side) => { const d = new THREE.Vector3().subVectors(controls.target, camera.position); d.y = 0; if (!d.lengthSq()) return; d.normalize(); const r = new THREE.Vector3(-d.z, 0, d.x);
+  const mv = d.multiplyScalar(f).add(r.multiplyScalar(side)); camera.position.add(mv); controls.target.add(mv); dirty = Math.max(dirty, 1); lastMove = performance.now(); };
+renderer.domElement.addEventListener('wheel', (e) => { if (!interior) return; e.preventDefault(); walkBy(-e.deltaY * (e.ctrlKey ? 0.012 : 0.002), 0); }, { passive: false });
+{ let p0 = null; const read = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 }; };
+  renderer.domElement.addEventListener('touchstart', (e) => { p0 = e.touches.length === 2 ? read(e) : null; }, { passive: true });
+  renderer.domElement.addEventListener('touchmove', (e) => { if (!interior || e.touches.length !== 2 || !p0) return; e.preventDefault(); const p = read(e); walkBy((p.d - p0.d) * 0.008, -(p.x - p0.x) * 0.004); p0 = p; }, { passive: false });
+  renderer.domElement.addEventListener('touchend', () => { p0 = null; }, { passive: true }); }
 const world = new THREE.Group(); scene.add(world);
 const top = new THREE.Group(); world.add(top);          // ceiling + bulkheads (hidden from above)
 const furn = new THREE.Group(); world.add(furn);        // loose furniture
@@ -959,7 +970,7 @@ function setView(name) {
   const e = new THREE.Vector3(cm(v.eye[0]), cm(v.eye[2]), -cm(v.eye[1])), a = new THREE.Vector3(cm(v.at[0]), cm(v.at[2]), -cm(v.at[1]));
   camera.position.copy(e);
   controls.target.copy(v.far ? a : e.clone().add(a.sub(e).normalize().multiplyScalar(0.35)));
-  camera.fov = v.far ? 42 : 66; camera.updateProjectionMatrix(); controls.update(); redraw(false);
+  camera.fov = v.far ? 42 : 66; setInterior(!v.far); camera.updateProjectionMatrix(); controls.update(); redraw(false);
   document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.textContent === name));
 }
 Object.keys(VIEWS).forEach((n) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => setView(n); document.getElementById('views').appendChild(b); });
@@ -1027,7 +1038,7 @@ setFinish('Walnut shaker'); setLayout(DEFAULT_LAYOUT); setView('Entrance'); tick
   const isPhone = () => document.documentElement.classList.contains('phone');
   renderer.domElement.addEventListener('pointerdown', () => { if (isPhone()) setOpen(false); });   // touching the apartment puts the menu away
   document.getElementById('views').addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON' && isPhone()) setOpen(false); });   // on a phone, picking a view folds the panel away
-  if (touch) document.getElementById('hint').textContent = 'Drag to look · pinch to zoom · two fingers to move'; }
+  if (touch) document.getElementById('hint').textContent = 'Drag to look · pinch to walk · two fingers to sidestep'; }
 Object.assign(window, { setView, setFinish, scene, camera, controls, THREE, renderer, composer });
 </script>
 </body>
