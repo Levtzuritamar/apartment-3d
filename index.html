@@ -18,9 +18,9 @@
   .sw{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid #fff;box-shadow:0 0 0 1px #c4c8cd}
   .sw.on{box-shadow:0 0 0 2px #23262a}
   #hint{position:fixed;bottom:10px;left:12px;font-size:11px;color:#3d4248;background:rgba(255,255,255,.75);padding:4px 8px;border-radius:6px}
-  #menu{display:none;float:right;margin:-2px 0 0 8px}
-  .phone #menu{display:block} .phone #ui{width:auto;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding-top:calc(12px + env(safe-area-inset-top,0px))}
-  .phone #ui.closed > :not(h1):not(#menu){display:none} .phone #ui.closed{padding-bottom:12px} .phone #ui.closed h1{margin:0}
+  #menu{float:right;margin:-3px 0 0 8px;font-weight:600;white-space:nowrap} #ui h1{cursor:pointer;user-select:none;-webkit-user-select:none}
+  #ui.closed{width:auto} #ui.closed > :not(h1):not(#menu){display:none} #ui.closed{padding-bottom:12px} #ui.closed h1{margin:0;padding-right:4px}
+  .phone #ui{width:auto;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding-top:calc(12px + env(safe-area-inset-top,0px))}
   .phone button{padding:7px 10px;font-size:13px} .phone .sw{width:32px;height:32px}
   #note{font-size:11px;color:#8a4b12;background:#fff4e2;border-radius:6px;padding:6px 7px;margin-top:8px;display:none}
 </style>
@@ -30,7 +30,7 @@
 </head>
 <body>
 <div id="ui" class="closed">
-  <button id="menu">Menu</button>
+  <button id="menu" aria-expanded="false">☰ Menu</button>
   <h1>Apartment F18 · Maccabi Yafo</h1>
   <div class="sub">Whole apartment · final plan 5.26</div>
   <h2>Views</h2>
@@ -1021,8 +1021,12 @@ setFinish('Walnut shaker'); setLayout(DEFAULT_LAYOUT); setView('Entrance'); tick
   // phone/tablet = touch-first device or a narrow window; not decided by width alone, because a phone set to 'desktop site' reports a ~980px-wide page
   const touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches);
   const setPhone = () => { document.documentElement.classList.toggle('phone', touch || innerWidth <= 640); const k = touch ? Math.max(1, Math.min(3, innerWidth / Math.min(screen.width, screen.height))) : 1; ui.style.zoom = document.getElementById('hint').style.zoom = k > 1.15 ? k : ''; };
-  setPhone(); addEventListener('resize', setPhone); mb.onclick = () => { ui.classList.toggle('closed'); mb.textContent = ui.classList.contains('closed') ? 'Menu' : 'Close'; };
-  document.getElementById('views').addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON' && document.documentElement.classList.contains('phone')) { ui.classList.add('closed'); mb.textContent = 'Menu'; } });   // on a phone, picking a view folds the panel away
+  setPhone(); addEventListener('resize', setPhone); const setOpen = (open) => { ui.classList.toggle('closed', !open); mb.textContent = open ? '✕ Close' : '☰ Menu'; mb.setAttribute('aria-expanded', open); };
+  setOpen(!document.documentElement.classList.contains('phone'));   // open on a computer, folded on a phone
+  mb.onclick = () => setOpen(ui.classList.contains('closed')); ui.querySelector('h1').onclick = mb.onclick;   // the title toggles it too
+  const isPhone = () => document.documentElement.classList.contains('phone');
+  renderer.domElement.addEventListener('pointerdown', () => { if (isPhone()) setOpen(false); });   // touching the apartment puts the menu away
+  document.getElementById('views').addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON' && isPhone()) setOpen(false); });   // on a phone, picking a view folds the panel away
   if (touch) document.getElementById('hint').textContent = 'Drag to look · pinch to zoom · two fingers to move'; }
 Object.assign(window, { setView, setFinish, scene, camera, controls, THREE, renderer, composer });
 </script>
