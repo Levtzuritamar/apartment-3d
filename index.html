@@ -55,6 +55,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -85,7 +86,7 @@ scene.background = new THREE.Color('#cfdbe6');
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.45;
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 220);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 5000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.minDistance = 0.05; controls.maxDistance = 30;
@@ -867,6 +868,47 @@ const panoTex = canvasTex(4096, 1024, (g, w, h) => {
 const pano = new THREE.Mesh(new THREE.CylinderGeometry(62, 62, 52, 128, 1, true), new THREE.MeshBasicMaterial({ map: panoTex, side: THREE.BackSide, fog: false }));
 pano.position.set(4.4, 1.5, -4.8); pano.rotation.y = (-25 / 360 - 0.80) * Math.PI * 2;   // Old Jaffa + sea sit just right of straight ahead from the living-room balcony (assumed)
 scene.add(pano); window.__pano = pano;
+/* ---------- Real surroundings: building footprints, streets, parks and coastline from OpenStreetMap (© OpenStreetMap contributors, ODbL), at true scale ----------
+   Data is in metres east/north of the Heinrich Heine x Nes LaGoyim corner. ASSUMED: where building F stands on the site, which way the plan faces, and the floor height.
+   Building heights are real only where OSM has them (about 4%); the rest are a plausible 2-8 floors by footprint size. */
+const SITE = { east: -75, north: -45,   // plan origin (apartment's south-west corner), metres from the street corner — assumed
+  bearing: 11,                          // compass bearing of the plan's "up" (+y) direction; 11 deg = parallel to Heinrich Heine St, living-room balcony facing ~south — assumed
+  floorH: 12 };                         // apartment floor above street level, metres — assumed (about the 4th floor)
+{ // the drawn panorama becomes a plain sky dome far outside the real city
+  pano.material.map = canvasTex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5f9bd8'); gr.addColorStop(0.42, '#a9c9e8'); gr.addColorStop(0.5, '#d5e2ec'); gr.addColorStop(0.52, '#b9cbd6'); gr.addColorStop(1, '#9fb6c4'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  pano.scale.setScalar(60); pano.position.set(4.4, 0, -4.8); pano.renderOrder = -30; pano.material.depthWrite = false; pano.frustumCulled = false; ground.visible = false; }   // sky first, then the flat ground layers, then everything solid
+const city = new THREE.Group(); city.rotation.y = THREE.MathUtils.degToRad(SITE.bearing); city.position.y = -SITE.floorH; scene.add(city);
+const cityIn = new THREE.Group(); cityIn.position.set(-SITE.east, 0, SITE.north); city.add(cityIn); window.__city = city;
+const cityMats = { land: new THREE.MeshLambertMaterial({ color: '#c9c3b4' }), bld: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8a8478', emissiveIntensity: 0.45 }), road: new THREE.MeshLambertMaterial({ color: '#8f9296' }), path: new THREE.MeshLambertMaterial({ color: '#d9d2c2' }),
+  green: new THREE.MeshLambertMaterial({ color: '#8fae6f' }), pitch: new THREE.MeshLambertMaterial({ color: '#6fa25a' }), sea: new THREE.MeshLambertMaterial({ color: '#3f7fa6' }), sand: new THREE.MeshLambertMaterial({ color: '#e3d3a8' }), site: new THREE.MeshLambertMaterial({ color: '#d6cfbf' }) };
+fetch('./models/surroundings.json').then((r) => r.json()).then((D) => {
+  const P = (a, o = 0) => { const v = []; for (let i = o; i < a.length; i += 2) v.push(new THREE.Vector2(a[i] / 10, a[i + 1] / 10)); return v; };
+  // flat layers are drawn first, bottom-up, without writing depth: at this distance stacked surfaces a few cm apart would flicker
+  const layer = (geo, mat, order) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = order; mat.depthWrite = false; mat.depthTest = false; mat.side = THREE.DoubleSide; m.frustumCulled = false; cityIn.add(m); return m; };
+  const flatPoly = (arr) => { const g = new THREE.ShapeGeometry(new THREE.Shape(P(arr))); g.rotateX(-Math.PI / 2); return g; };   // (E, N) -> X = E, Z = -N
+  { const g = new THREE.CircleGeometry(4200, 48); g.rotateX(-Math.PI / 2); layer(g, cityMats.land, -20); }
+  layer(flatPoly(D.sea), cityMats.sea, -19);
+  const ribbon = (pts, w) => { const pos = [], idx = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+      pos.push(p.x + nx, 0, -(p.y + ny), p.x - nx, 0, -(p.y - ny)); if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  { const pts = P(D.sand).map((p) => new THREE.Vector2(p.x + 28, p.y)); layer(ribbon(pts, 60), cityMats.sand, -18); }
+  if (D.site.length) layer(flatPoly(D.site), cityMats.site, -17);
+  if (D.g.length) layer(mergeGeometries(D.g.map(flatPoly)), cityMats.green, -16);
+  if (D.p.length) layer(mergeGeometries(D.p.map(flatPoly)), cityMats.pitch, -15);
+  const rd = D.r.filter((r) => !r[1]), pt = D.r.filter((r) => r[1]);
+  if (pt.length) layer(mergeGeometries(pt.map((r) => ribbon(P(r, 2), r[0] / 10))), cityMats.path, -14);
+  if (rd.length) layer(mergeGeometries(rd.map((r) => ribbon(P(r, 2), r[0] / 10))), cityMats.road, -13);
+  // buildings: one merged mesh, each tinted from a Jaffa palette (white render, sandstone, cream), roofs a little lighter
+  const PAL = ['#ece6d8', '#e3d8c2', '#d9ccb3', '#f1ede4', '#cfc4ad', '#e8dccb', '#dcd6ca'].map((c) => new THREE.Color(c));
+  const gs = []; D.b.forEach((b) => { const pts = P(b, 2); if (pts.length < 3) return;
+    const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length - SITE.east, cy = pts.reduce((a, q) => a + q.y, 0) / pts.length - SITE.north; if (Math.hypot(cx - 4, cy - 5) < 22) return;   // nothing may stand where our own building is
+    let g; try { g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: b[0] / 10, bevelEnabled: false }); } catch (e) { return; }
+    g.rotateX(-Math.PI / 2); const c = PAL[b[1] % PAL.length], n = g.attributes.position.count, col = new Float32Array(n * 3), N = g.attributes.normal;
+    for (let i = 0; i < n; i++) { const k = N.getY(i) > 0.5 ? 1.06 : 1; col[i * 3] = Math.min(1, c.r * k); col[i * 3 + 1] = Math.min(1, c.g * k); col[i * 3 + 2] = Math.min(1, c.b * k); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv'); gs.push(g); });
+  if (gs.length) { const m = new THREE.Mesh(mergeGeometries(gs), cityMats.bld); m.frustumCulled = false; cityIn.add(m); }
+  redraw(false);
+}).catch((e) => console.warn('surroundings failed', e));
 
 /* ---------- dimension overlay (figures from the builder's dimensioned plan) ---------- */
 const dims = new THREE.Group(); dims.visible = false; world.add(dims);
@@ -942,6 +984,7 @@ function applyLight() {
   sun.visible = !evening; hemi.intensity = evening ? 0.30 : 0.52;
   scene.environmentIntensity = evening ? 0.10 : 0.30;
   lamps.forEach((l, i) => { l.visible = evening ? i === 4 : DAY_ON.includes(i); l.intensity = evening ? 1.2 : 1.0; l.color.set(evening ? '#ffb36b' : '#ffe3c0'); });
+  cityMats.bld.emissiveIntensity = evening ? 0.10 : 0.45;
   glowMat.emissiveIntensity = evening ? 0.05 : 1.4; lampGlows.forEach((m) => { m.emissiveIntensity = evening ? 2 : 0.04; });
   scene.background.set(evening ? '#1b2533' : '#cfdbe6'); pano.material.color.set(evening ? '#27324a' : '#ffffff'); ground.material.color.set(evening ? '#1a1f24' : '#b9c2b0');
   renderer.toneMappingExposure = evening ? 1.05 : 0.82; redraw();
