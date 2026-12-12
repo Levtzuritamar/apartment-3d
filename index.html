@@ -879,7 +879,8 @@ const SITE = { east: -238, north: 12,   // plan origin, metres from the street c
   pano.scale.setScalar(60); pano.position.set(4.4, 0, -4.8); pano.renderOrder = -30; pano.material.depthWrite = false; pano.frustumCulled = false; ground.visible = false; }   // sky first, then the flat ground layers, then everything solid
 const city = new THREE.Group(); city.rotation.y = THREE.MathUtils.degToRad(SITE.bearing); city.position.y = -SITE.floorH; scene.add(city);
 const cityIn = new THREE.Group(); cityIn.position.set(-SITE.east, 0, SITE.north); city.add(cityIn); window.__city = city;
-const cityMats = { land: new THREE.MeshLambertMaterial({ color: '#ddd6c6' }), tree: new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3c5a2a', emissiveIntensity: 0.3 }), trunk: new THREE.MeshLambertMaterial({ color: '#6b5642' }), bld: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8a8478', emissiveIntensity: 0.45 }), road: new THREE.MeshLambertMaterial({ color: '#777b82' }), path: new THREE.MeshLambertMaterial({ color: '#d9d2c2' }),
+const cityLabels = []; window.__cityLabels = cityLabels;
+const cityMats = { land: new THREE.MeshLambertMaterial({ color: '#ddd6c6' }), tree: new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3c5a2a', emissiveIntensity: 0.3 }), trunk: new THREE.MeshLambertMaterial({ color: '#6b5642' }), bld: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#a59f93', emissiveIntensity: 0.62 }), road: new THREE.MeshLambertMaterial({ color: '#777b82' }), path: new THREE.MeshLambertMaterial({ color: '#d9d2c2' }),
   green: new THREE.MeshLambertMaterial({ color: '#8dbb62' }), pitch: new THREE.MeshLambertMaterial({ color: '#6fa25a' }), sea: new THREE.MeshLambertMaterial({ color: '#2f86c2' }), sand: new THREE.MeshLambertMaterial({ color: '#e3d3a8' }), site: new THREE.MeshLambertMaterial({ color: '#dccba4' }) };
 { // facade texture: 4 window bays x 4 floors per tile; day = windows, balconies, shutters; night = some windows lit
   const rnd = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
@@ -912,13 +913,59 @@ fetch('./models/surroundings.json').then((r) => r.json()).then((D) => {
   const rd = D.r.filter((r) => !r[1]), pt = D.r.filter((r) => r[1]);
   if (pt.length) layer(mergeGeometries(pt.map((r) => ribbon(P(r, 2), r[0] / 10))), cityMats.path, -14);
   if (rd.length) layer(mergeGeometries(rd.map((r) => ribbon(P(r, 2), r[0] / 10))), cityMats.road, -13);
-  // the project's two buildings between ours and Heinrich Heine St (owner: they exist; footprint, height and exact spots are guesses), along the Nes LaGoyim edge of the plot
-  [[-160, 3], [-88, -15]].forEach(([e, n], k) => { const a = THREE.MathUtils.degToRad(-14), c = Math.cos(a), sn = Math.sin(a), r = [260, 3 + k];
-    [[-23, -10], [23, -10], [23, 10], [-23, 10]].forEach(([u, v]) => r.push(Math.round((e + u * c - v * sn) * 10), Math.round((n + u * sn + v * c) * 10))); D.b.push(r); });
+  // The rest of the project on the plot. Known: two buildings between ours and Heinrich Heine St (owner); 6-8 floor "boutique" buildings on the Nes LaGoyim side and five
+  // 15-17 floor white towers in a row along Heinrich Heine (city design document for plan 2725, press). Exact spots, footprints and which building is how tall are estimates.
+  const PROJ = [[-160, 3, -14, 8], [-88, -15, -14, 8], [-172, -46, -14, 7], [-100, -64, -14, 7], [-196, -96, -14, 6], [-124, -112, -14, 7], [-168, -146, -59, 6], [-118, -162, -14, 6]].map(([e, n, a, f]) => [e, n, a, 40, 18, f * 3.1 + 1.5]);
+  [[-59, -95], [-64, -133], [-68.5, -171], [-73, -209], [-77, -243]].forEach(([e, n], k) => PROJ.push([e, n, -83, 27, 25, k === 3 ? 57.8 : 54.6]));
+  PROJ.forEach(([e, n, ang, L, W, hgt]) => { const a = THREE.MathUtils.degToRad(ang), c = Math.cos(a), sn = Math.sin(a), r = [Math.round(hgt * 10), 3];
+    [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]].forEach(([u, v]) => r.push(Math.round((e + u * c - v * sn) * 10), Math.round((n + u * sn + v * c) * 10))); D.b.push(r); });
+  // ---- landmarks (real positions from OpenStreetMap; the shapes are stylised, not surveyed) ----
+  const LMK = { mosque: [-411.4, 299.3], cafe: [-139.7, -213.8], station: [-396, 198] };
+  const lm = (c) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.22 });
+  const put = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+  // name signs: flat boards that turn to face the camera; real geometry, so walls hide them like anything else
+  const cityInv = new THREE.Quaternion().setFromEuler(city.rotation).invert();
+  const label = (text, e, n, y) => { const t = canvasTex(768, 96, (g, w, h) => { g.fillStyle = '#1b2027'; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 44); g.fill(); g.fillStyle = '#fff'; g.font = '600 42px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2); });
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(52, 6.5), new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, fog: false })); sp.position.set(e, y, -n); sp.castShadow = false;
+    sp.onBeforeRender = (r, sc, cam) => { sp.quaternion.copy(cityInv).multiply(cam.quaternion); sp.updateMatrixWorld(); }; cityIn.add(sp); cityLabels.push(sp); };
+  const dist = (e, n) => Math.round(Math.hypot(e - SITE.east, n - SITE.north) / 5) * 5;
+  { // Nuzha Mosque, Sderot Yerushalayim, by Ehrlich station
+    const G = new THREE.Group(); G.position.set(LMK.mosque[0], 0, -LMK.mosque[1]); G.rotation.y = THREE.MathUtils.degToRad(-8.9); cityIn.add(G);
+    const stone = lm('#eadcbc'), white = lm('#f6f2e8'), green = lm('#2f8a62'), gold = lm('#d9b24a');
+    put(new THREE.BoxGeometry(26, 8, 11.5), stone, 0, 4, 0, G); put(new THREE.BoxGeometry(26.6, 0.6, 12.1), white, 0, 8.3, 0, G);
+    put(new THREE.CylinderGeometry(4.5, 4.5, 1.6, 24), white, -3, 9.4, 0, G); put(new THREE.SphereGeometry(4.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), green, -3, 10.2, 0, G); put(new THREE.SphereGeometry(0.35, 8, 6), gold, -3, 14.9, 0, G);
+    put(new THREE.BoxGeometry(3.2, 10, 3.2), stone, 11, 5, 3.6, G); put(new THREE.CylinderGeometry(1.15, 1.3, 13, 16), white, 11, 16.5, 3.6, G); put(new THREE.CylinderGeometry(2, 1.5, 0.7, 16), stone, 11, 21, 3.6, G);
+    put(new THREE.CylinderGeometry(0.9, 0.9, 4.5, 16), white, 11, 23.6, 3.6, G); put(new THREE.ConeGeometry(1.2, 4, 16), green, 11, 27.8, 3.6, G); put(new THREE.SphereGeometry(0.3, 8, 6), gold, 11, 30, 3.6, G);
+    label('Nuzha Mosque · ' + dist(...LMK.mosque) + ' m', LMK.mosque[0], LMK.mosque[1], 42); }
+  { // Nas cafe, in the Barakat well house, 55 Gaza St
+    const G = new THREE.Group(); G.position.set(LMK.cafe[0], 0, -LMK.cafe[1]); G.rotation.y = THREE.MathUtils.degToRad(35); cityIn.add(G);
+    const stone = lm('#e3cfa2'), tile = lm('#b9654a'), awn = lm('#c8553d'), wood = lm('#8a6a48'), white = lm('#f4f1ea'), glass = lm('#3d4c58');
+    put(new THREE.BoxGeometry(15.6, 7, 16), stone, 0, 3.5, 0, G); const rf = put(new THREE.ConeGeometry(12, 3.2, 4), tile, 0, 8.6, 0, G); rf.rotation.y = Math.PI / 4;
+    [-5, 0, 5].forEach((x) => { put(new THREE.BoxGeometry(2.2, 3, 0.2), glass, x, 2, -8.05, G); put(new THREE.BoxGeometry(1.6, 1.8, 0.2), glass, x, 5.3, -8.05, G); });
+    put(new THREE.BoxGeometry(14, 0.18, 4), awn, 0, 3.6, -10, G);
+    for (let k = 0; k < 5; k++) { const x = -6 + k * 3; put(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 12), white, x, 0.76, -11.2, G); put(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), wood, x, 0.38, -11.2, G); [-0.8, 0.8].forEach((d) => put(new THREE.BoxGeometry(0.42, 0.9, 0.42), wood, x + d, 0.45, -11.2, G)); }
+    label('Nas café · ' + dist(...LMK.cafe) + ' m', LMK.cafe[0], LMK.cafe[1], 22); }
+  if (D.rail) { // Red Line light rail on Sderot Yerushalayim: tracks, Ehrlich station canopies and trains
+    const bed = new THREE.MeshLambertMaterial({ color: '#a8a294' }), rail = new THREE.MeshLambertMaterial({ color: '#5d5a55' }), lines = D.rail.map((r) => P(r));
+    layer(mergeGeometries(lines.map((l) => ribbon(l, 3.8))), bed, -12); layer(mergeGeometries(lines.map((l) => ribbon(l, 1.5))), rail, -11);
+    const body = lm('#f3f3f0'), win = lm('#232c35'), red = lm('#c9222c'), can = lm('#dfe3e6');
+    const along = (l, near, off) => { let bi = 0, bd = 1e9; l.forEach((q, i) => { const d = Math.hypot(q.x - near[0], q.y - near[1]); if (d < bd) { bd = d; bi = i; } });
+      let i = bi, rem = off; const dir = off >= 0 ? 1 : -1; rem = Math.abs(rem); while (l[i + dir] && rem > l[i].distanceTo(l[i + dir])) { rem -= l[i].distanceTo(l[i + dir]); i += dir; }
+      const a = l[i], b = l[i + dir] || l[i - dir], t = l[i + dir] ? rem / (a.distanceTo(b) || 1) : 0; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, ang: Math.atan2((b.y - a.y) * dir, (b.x - a.x) * dir), d: bd }; };
+    const train = (l, near) => { for (let k = 0; k < 8; k++) { const q = along(l, near, (k - 3.5) * 8.7), G = new THREE.Group(); G.position.set(q.x, 0, -q.y); G.rotation.y = q.ang; cityIn.add(G);
+      put(new THREE.BoxGeometry(8.4, 3.1, 2.65), body, 0, 2.05, 0, G); put(new THREE.BoxGeometry(8.42, 0.95, 2.69), win, 0, 2.6, 0, G); put(new THREE.BoxGeometry(8.42, 0.22, 2.7), red, 0, 1.15, 0, G); } };
+    const byD = (pt) => lines.map((l) => [along(l, pt, 0).d, l]).sort((a, b) => a[0] - b[0]);
+    const st = byD(LMK.station); if (st[0] && st[0][0] < 60) { train(st[0][1], [LMK.station[0] + 6, LMK.station[1] - 30]);
+      st.slice(0, 2).forEach(([d, l], k) => { if (d > 60) return; const q = along(l, LMK.station, 0), G = new THREE.Group(); G.position.set(q.x, 0, -q.y); G.rotation.y = q.ang; cityIn.add(G);
+        const z = k ? 3.6 : -3.6; put(new THREE.BoxGeometry(62, 0.25, 3.4), can, 0, 4.4, z, G); put(new THREE.BoxGeometry(62, 0.35, 3), lm('#c9c4b8'), 0, 0.2, z, G); for (let x = -27; x <= 27; x += 9) put(new THREE.CylinderGeometry(0.12, 0.12, 4.2, 6), win, x, 2.2, z, G); }); }
+    const s2 = byD([-517, -236]); if (s2[1] && s2[1][0] < 60) train(s2[1][1], [-500, -190]);
+    label('Light rail · Ehrlich · ' + dist(...LMK.station) + ' m', LMK.station[0], LMK.station[1], 24);
+    const cl = Math.min(...lines.flat().map((q) => Math.hypot(q.x - SITE.east, q.y - SITE.north))); window.__railDist = Math.round(cl); }
   // buildings: one merged mesh with window facades, each tinted from a Jaffa palette (white render, sandstone, cream, the odd pink or ochre); white flat roofs, red tiles on some small houses
   const PAL = ['#f4f0e6', '#efe4cc', '#e6d3b0', '#faf7f0', '#e9d9be', '#f1e2d0', '#e8e2d6', '#eccdb8', '#e7c98f', '#dfe6ea'].map((c) => new THREE.Color(c));
   const ROOF = new THREE.Color('#ecebe6'), TILE = new THREE.Color('#b9654a');
   const gs = []; D.b.forEach((b) => { const pts = P(b, 2); if (pts.length < 3) return;
+    { const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length, cy = pts.reduce((a, q) => a + q.y, 0) / pts.length; if (Math.hypot(cx - LMK.mosque[0], cy - LMK.mosque[1]) < 9 || Math.hypot(cx - LMK.cafe[0], cy - LMK.cafe[1]) < 9) return; }   // the landmarks replace their plain blocks
     let g; try { g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: b[0] / 10, bevelEnabled: false }); } catch (e) { return; }
     g.rotateX(-Math.PI / 2); const c = PAL[b[1] % PAL.length], n = g.attributes.position.count, col = new Float32Array(n * 3), N = g.attributes.normal, uv = g.attributes.uv;
     const roof = Math.abs(THREE.ShapeUtils.area(pts)) < 260 && b[1] % 3 === 0 ? TILE : ROOF;
@@ -1018,7 +1065,7 @@ function applyLight() {
   sun.visible = !evening; hemi.intensity = evening ? 0.30 : 0.52;
   scene.environmentIntensity = evening ? 0.10 : 0.30;
   lamps.forEach((l, i) => { l.visible = evening ? i === 4 : DAY_ON.includes(i); l.intensity = evening ? 1.2 : 1.0; l.color.set(evening ? '#ffb36b' : '#ffe3c0'); });
-  { const b = cityMats.bld; b.emissiveMap = evening ? b.userData.night : b.userData.day; b.emissive.set(evening ? '#ffd9a0' : '#8a8478'); b.emissiveIntensity = evening ? 1.1 : 0.45; b.needsUpdate = true; cityMats.tree.emissiveIntensity = evening ? 0.03 : 0.3; }
+  { const b = cityMats.bld; b.emissiveMap = evening ? b.userData.night : b.userData.day; b.emissive.set(evening ? '#ffd9a0' : '#a59f93'); b.emissiveIntensity = evening ? 1.1 : 0.62; b.needsUpdate = true; cityMats.tree.emissiveIntensity = evening ? 0.03 : 0.3; }
   glowMat.emissiveIntensity = evening ? 0.05 : 1.4; lampGlows.forEach((m) => { m.emissiveIntensity = evening ? 2 : 0.04; });
   scene.background.set(evening ? '#1b2533' : '#cfdbe6'); pano.material.color.set(evening ? '#27324a' : '#ffffff'); ground.material.color.set(evening ? '#1a1f24' : '#b9c2b0');
   renderer.toneMappingExposure = evening ? 1.05 : 0.82; redraw();
