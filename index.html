@@ -869,11 +869,11 @@ const pano = new THREE.Mesh(new THREE.CylinderGeometry(62, 62, 52, 128, 1, true)
 pano.position.set(4.4, 1.5, -4.8); pano.rotation.y = (-25 / 360 - 0.80) * Math.PI * 2;   // Old Jaffa + sea sit just right of straight ahead from the living-room balcony (assumed)
 scene.add(pano); window.__pano = pano;
 /* ---------- Real surroundings: building footprints, streets, parks and coastline from OpenStreetMap (© OpenStreetMap contributors, ODbL), at true scale ----------
-   Data is in metres east/north of the Heinrich Heine x Nes LaGoyim corner. ASSUMED: where building F stands on the site, which way the plan faces, and the floor height.
+   Data is in metres east/north of the Heinrich Heine x Nes LaGoyim corner. From the owner: 4th floor, building at the north-west edge of the plot, apartment facing south-east. The exact spot and angle are still estimates.
    Building heights are real only where OSM has them (about 4%); the rest are a plausible 2-8 floors by footprint size. */
-const SITE = { east: -75, north: -45,   // plan origin (apartment's south-west corner), metres from the street corner — assumed
-  bearing: 11,                          // compass bearing of the plan's "up" (+y) direction; 11 deg = parallel to Heinrich Heine St, living-room balcony facing ~south — assumed
-  floorH: 12 };                         // apartment floor above street level, metres — assumed (about the 4th floor)
+const SITE = { east: -238, north: 12,   // plan origin, metres from the street corner: the north-west edge of the project plot (owner's description)
+  bearing: 315,                         // compass bearing of the plan's "up" (+y): the living-room balcony (plan "down") faces south-east, 135 deg (owner's description; exact angle assumed)
+  floorH: 12 };                         // 4th floor (owner), taken as 12 m above street level
 { // the drawn panorama becomes a plain sky dome far outside the real city
   pano.material.map = canvasTex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5f9bd8'); gr.addColorStop(0.42, '#a9c9e8'); gr.addColorStop(0.5, '#d5e2ec'); gr.addColorStop(0.52, '#b9cbd6'); gr.addColorStop(1, '#9fb6c4'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
   pano.scale.setScalar(60); pano.position.set(4.4, 0, -4.8); pano.renderOrder = -30; pano.material.depthWrite = false; pano.frustumCulled = false; ground.visible = false; }   // sky first, then the flat ground layers, then everything solid
